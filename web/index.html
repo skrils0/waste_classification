@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Сравните CNN и ResNet-18 на одной фотографии отходов и изучите результаты тестирования на TrashNet.">
+  <meta name="theme-color" content="#131c19">
+  <title>Сортировка — лаборатория компьютерного зрения</title>
+  <link rel="stylesheet" href="/app.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#" aria-label="Сортировка, на главную"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Сортировка<span class="brand-lab">/ LAB</span></a>
+      <nav aria-label="Навигация по сайту">
+        <a href="#analysis">Анализ фото</a><a href="#benchmark">Метрики</a><a href="#method">Методика</a>
+      </nav>
+      <span class="local"><i></i>Локальный режим</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span></span> Лаборатория компьютерного зрения</p>
+          <h1 id="hero-title">Распознавание<br>отходов <em>по фото</em></h1>
+          <p class="lead">Одна фотография, две архитектуры. Сравните, как собственная CNN и предобученная ResNet‑18 определяют тип отходов.</p>
+          <a class="button hero-button" href="#analysis">Попробовать на фото</a>
+        </div>
+        <figure class="specimen">
+          <div class="specimen-frame">
+            <img src="/samples/bottle.jpg" alt="Пластиковая бутылка из примеров проекта">
+            <div class="grid-overlay" aria-hidden="true"></div>
+            <div class="frame-corners" aria-hidden="true"></div>
+            <div class="specimen-label"><span></span> ОБРАЗЕЦ · ПЛАСТИК</div>
+          </div>
+          <figcaption><span>Фотография из проекта</span><span>6 классов · TrashNet</span></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="wrap lab section" id="analysis" aria-labelledby="analysis-title">
+      <div class="section-head">
+        <div><p class="eyebrow light"><span></span> Практический эксперимент</p><h2 id="analysis-title">Анализ фотографии</h2></div>
+        <p>Загрузите снимок с одним предметом или выберите готовый пример.</p>
+      </div>
+      <div class="lab-grid">
+        <div class="panel input-panel">
+          <h3>Фотография</h3>
+          <div class="upload" id="dropZone">
+            <img id="preview" alt="Выбранная фотография" hidden>
+            <div class="upload-copy">
+              <span class="upload-symbol" aria-hidden="true">＋</span>
+              <strong>Перетащите фото сюда</strong>
+              <span>JPEG, PNG, WebP · до 10 МБ</span>
+            </div>
+            <label for="photo" class="button file-button" id="fileLabel">Выбрать файл</label>
+            <input id="photo" class="visually-hidden" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+          </div>
+          <p id="fileName" class="file-name" hidden></p>
+          <div class="examples" id="examples" hidden>
+            <h4>Примеры из проекта</h4>
+            <div class="sample-list" id="sampleList"></div>
+          </div>
+        </div>
+        <div class="panel settings-panel">
+          <h3>Режим сравнения</h3>
+          <fieldset id="mode">
+            <legend class="visually-hidden">Вариант обучения</legend>
+            <label><input type="radio" name="mode" value="no_aug" checked><span><strong>Без аугментации</strong><small>Две модели на исходных обучающих фото</small></span></label>
+            <label><input type="radio" name="mode" value="aug"><span><strong>С аугментацией</strong><small>Две модели обучались с преобразованиями фото</small></span></label>
+            <label><input type="radio" name="mode" value="all"><span><strong>Все варианты</strong><small>Четыре модели в одном сравнении</small></span></label>
+          </fieldset>
+          <button type="button" class="button analyze-button" id="analyze" disabled>Сравнить модели</button>
+          <p id="status" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+      <section id="results" class="predictions" aria-labelledby="result-title" hidden>
+        <div class="section-head">
+          <div><h3 id="result-title" tabindex="-1">Ответы моделей</h3><p id="agreement"></p></div>
+          <p>Уверенность — оценка модели для этого фото.</p>
+        </div>
+        <div id="predictionCards" class="prediction-grid"></div>
+      </section>
+      <noscript><p>Для загрузки и анализа фотографии включите JavaScript в браузере.</p></noscript>
+    </section>
+
+    <section class="bench section" id="benchmark" aria-labelledby="benchmark-title">
+      <div class="wrap">
+        <div class="section-head">
+          <div><p class="eyebrow light"><span></span> Результаты эксперимента</p><h2 id="benchmark-title">Качество на тестовой выборке</h2></div>
+          <p id="benchmarkInfo">Сохранённые результаты оценки моделей на TrashNet.</p>
+        </div>
+        <div class="metric-grid" id="metricCards"></div>
+        <details class="panel details" id="metricDetails" hidden>
+          <summary>Таблица метрик и диагностика по моделям</summary>
+          <div class="table-scroll" id="metricTable"></div>
+          <div class="diagnostic">
+            <label for="diagnosticModel">Вариант модели</label>
+            <select id="diagnosticModel"></select>
+            <div class="diagnostic-grid">
+              <div id="matrix"></div>
+              <figure id="learning" hidden><figcaption>Графики обучения</figcaption><img alt="Динамика точности и ошибки по эпохам" loading="lazy"></figure>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section class="wrap section method" id="method" aria-labelledby="method-title">
+      <div class="section-head"><div><p class="eyebrow light"><span></span> Устройство проекта</p><h2 id="method-title">Как сравниваются модели</h2></div></div>
+      <div class="method-grid">
+        <article class="panel"><h3>CNN с нуля</h3><p>Три свёрточных блока извлекают признаки изображения. Сеть обучается на фотографиях TrashNet с нуля.</p></article>
+        <article class="panel"><h3>Предобученная ResNet‑18</h3><p>Начальные веса получены на ImageNet. При обучении на TrashNet обновляются последний остаточный блок и классификатор.</p></article>
+        <article class="panel"><h3>Одинаковые условия</h3><p>Модели используют один вариант разбиения TrashNet на обучение, валидацию и тест. При анализе фото обе архитектуры получают RGB-изображение размером 224 × 224 с одинаковой нормализацией.</p></article>
+      </div>
+      <div class="class-list" aria-label="Поддерживаемые классы" id="classes"></div>
+    </section>
+  </main>
+  <footer><div class="wrap"><strong>Сортировка / LAB</strong><span>Классификация отходов на TrashNet</span></div></footer>
+</body>
+</html>
