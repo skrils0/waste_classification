@@ -48,8 +48,8 @@ function choosePhoto(next) {
     button.setAttribute("aria-pressed", String(button.dataset.url === next?.url));
   });
 
-  if (next?.file && (!next.file.size || next.file.size > 10 * 1024 * 1024)) {
-    status("Выберите непустую фотографию размером до 10 МБ.", true);
+  if (next?.file && !next.file.size) {
+    status("Выберите непустую фотографию.", true);
   } else if (next) {
     photo = next;
     previewUrl = next.file ? URL.createObjectURL(next.file) : next.url;
@@ -60,7 +60,7 @@ function choosePhoto(next) {
     byId("fileName").hidden = false;
     byId("fileLabel").textContent = "Заменить фото";
   }
-  if (!photo) byId("fileLabel").textContent = "Выбрать файл";
+  if (!photo) byId("fileLabel").textContent = "Выбрать фото";
   setBusy(false);
 }
 
@@ -68,7 +68,13 @@ preview.addEventListener("error", () => { preview.hidden = true; });
 photoInput.addEventListener("change", () => {
   const file = photoInput.files[0];
   if (file) choosePhoto({ file, name: file.name });
-  photoInput.value = "";
+});
+document.addEventListener("paste", (event) => {
+  const file = Array.from(event.clipboardData?.files ?? []).find((item) => item.type.startsWith("image/"));
+  if (file) {
+    event.preventDefault();
+    choosePhoto({ file, name: file.name || "Фото из буфера обмена" });
+  }
 });
 byId("mode").addEventListener("change", resetResult);
 dropZone.addEventListener("dragover", (event) => {
@@ -126,6 +132,33 @@ function renderPredictions(predictions) {
   byId("result-title").focus();
 }
 
+async function preparePhoto(file) {
+  const limit = 10 * 1024 * 1024;
+  const image = new Image();
+  const url = URL.createObjectURL(file);
+  try {
+    await new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = reject;
+      image.src = url;
+    });
+    if (file.size <= limit && image.naturalWidth * image.naturalHeight <= 25_000_000) return file;
+    const scale = Math.min(1, 2000 / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+    const compressed = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+    if (compressed && compressed.size <= limit) return compressed;
+  } catch {
+    // HEIC images may be supported only by the server.
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  if (file.size <= limit) return file;
+  throw new Error("Фото больше 10 МБ. Выберите снимок меньшего размера.");
+}
+
 analyzeButton.addEventListener("click", async () => {
   if (!photo || request) return;
 
@@ -138,7 +171,9 @@ analyzeButton.addEventListener("click", async () => {
 
   try {
     let image = selectedPhoto.file;
-    if (!image) {
+    if (image) {
+      image = await preparePhoto(image);
+    } else {
       const sample = await fetch(selectedPhoto.url, { signal: controller.signal });
       if (!sample.ok) throw new Error("Не удалось загрузить готовый пример.");
       image = await sample.blob();

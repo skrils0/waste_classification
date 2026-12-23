@@ -14,12 +14,19 @@ os.environ.setdefault("MPLBACKEND", "Agg")
 
 from PIL import Image, ImageOps
 
+try:
+    from pillow_heif import register_heif_opener
+except ImportError:
+    register_heif_opener = None
+else:
+    register_heif_opener()
+
 from web_inference import CLASS_NAMES, predict
 
 ROOT = Path(__file__).resolve().parent
 LIMIT = 10 * 1024 * 1024
 PIXEL_LIMIT = 25_000_000
-IMAGE_FORMATS = frozenset({"JPEG", "PNG", "WEBP"})
+IMAGE_FORMATS = frozenset({"JPEG", "PNG", "WEBP", "HEIF"} if register_heif_opener else {"JPEG", "PNG", "WEBP"})
 MODELS = {
     "cnn_no_aug": ("CNN", False),
     "resnet_no_aug": ("ResNet-18", False),
@@ -65,7 +72,7 @@ def read_image(data):
                 if rgb is not source:
                     rgb.close()
     except (OSError, ValueError, Image.DecompressionBombError) as error:
-        raise RequestError("400 Bad Request", "Не удалось открыть фото. Поддерживаются JPEG, PNG и WebP.") from error
+        raise RequestError("400 Bad Request", "Не удалось открыть фото. Поддерживаются JPEG, PNG, WebP и HEIC/HEIF.") from error
 
 
 def compare(image, mode):

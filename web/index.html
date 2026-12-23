@@ -53,11 +53,12 @@
             <img id="preview" alt="Выбранная фотография" hidden>
             <div class="upload-copy">
               <span class="upload-symbol" aria-hidden="true">＋</span>
-              <strong>Перетащите фото сюда</strong>
-              <span>JPEG, PNG, WebP · до 10 МБ</span>
+              <strong>Добавьте фотографию</strong>
+              <span>JPEG, PNG, WebP, HEIC</span>
             </div>
-            <label for="photo" class="button file-button" id="fileLabel">Выбрать файл</label>
-            <input id="photo" class="visually-hidden" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+            <label class="button file-button"><span id="fileLabel">Выбрать фото</span>
+              <input id="photo" type="file" accept="image/*,.heic,.heif" aria-label="Выбрать фотографию или сделать снимок">
+            </label>
           </div>
           <p id="fileName" class="file-name" hidden></p>
           <div class="examples" id="examples" hidden>
