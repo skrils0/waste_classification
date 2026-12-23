@@ -56,9 +56,14 @@
               <strong>Добавьте фотографию</strong>
               <span>JPEG, PNG, WebP, HEIC</span>
             </div>
-            <label class="button file-button"><span id="fileLabel">Выбрать фото</span>
-              <input id="photo" type="file" accept="image/*,.heic,.heif" aria-label="Выбрать фотографию или сделать снимок">
-            </label>
+            <div class="photo-actions">
+              <label class="button file-button" for="photo">Из галереи
+                <input id="photo" type="file" accept="image/*" aria-label="Выбрать фото из галереи">
+              </label>
+              <label class="button file-button" for="camera">Сделать фото
+                <input id="camera" type="file" accept="image/*" capture="environment" aria-label="Сделать фото камерой">
+              </label>
+            </div>
           </div>
           <p id="fileName" class="file-name" hidden></p>
           <div class="examples" id="examples" hidden>

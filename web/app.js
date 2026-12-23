@@ -1,7 +1,7 @@
 const byId = (id) => document.getElementById(id);
 const percent = new Intl.NumberFormat("ru", { style: "percent", maximumFractionDigits: 1 });
 const number = new Intl.NumberFormat("ru", { maximumFractionDigits: 1 });
-const photoInput = byId("photo");
+const photoInputs = [byId("photo"), byId("camera")];
 const dropZone = byId("dropZone");
 const preview = byId("preview");
 const analyzeButton = byId("analyze");
@@ -56,19 +56,23 @@ function choosePhoto(next) {
     preview.src = previewUrl;
     preview.alt = next.name;
     preview.hidden = false;
-    byId("fileName").textContent = next.name;
+    byId("fileName").textContent = `Фото выбрано: ${next.name}`;
     byId("fileName").hidden = false;
-    byId("fileLabel").textContent = "Заменить фото";
   }
-  if (!photo) byId("fileLabel").textContent = "Выбрать фото";
   setBusy(false);
 }
 
 preview.addEventListener("error", () => { preview.hidden = true; });
-photoInput.addEventListener("change", () => {
-  const file = photoInput.files[0];
-  if (file) choosePhoto({ file, name: file.name });
-});
+for (const input of photoInputs) {
+  input.addEventListener("change", () => {
+    const file = input.files[0];
+    if (!file) return;
+    for (const other of photoInputs) {
+      if (other !== input) other.value = "";
+    }
+    choosePhoto({ file, name: file.name || "Фотография" });
+  });
+}
 document.addEventListener("paste", (event) => {
   const file = Array.from(event.clipboardData?.files ?? []).find((item) => item.type.startsWith("image/"));
   if (file) {
@@ -142,7 +146,8 @@ async function preparePhoto(file) {
       image.onerror = reject;
       image.src = url;
     });
-    if (file.size <= limit && image.naturalWidth * image.naturalHeight <= 25_000_000) return file;
+    const supported = /^(image\/(jpeg|png|webp|heic|heif))$/i.test(file.type) || /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name);
+    if (supported && file.size <= limit && image.naturalWidth * image.naturalHeight <= 25_000_000) return file;
     const scale = Math.min(1, 2000 / Math.max(image.naturalWidth, image.naturalHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
@@ -184,6 +189,9 @@ analyzeButton.addEventListener("click", async () => {
       headers: { "X-Model-Mode": mode },
       signal: controller.signal,
     });
+    if (!response.headers.get("content-type")?.includes("application/json")) {
+      throw new Error("Сервер временно недоступен. Попробуйте ещё раз через несколько секунд.");
+    }
     const data = await response.json();
     if (!response.ok) throw new Error(data.error);
     if (request === controller) {
