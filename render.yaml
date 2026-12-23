@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: waste-classification-yalovenko
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-web.txt
+    startCommand: gunicorn web_app:application --bind 0.0.0.0:$PORT --workers 1 --threads 2 --timeout 180
+    healthCheckPath: /api/meta
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.10
+      - key: WASTE_INFERENCE
+        value: onnx

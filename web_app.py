@@ -5,19 +5,16 @@ import io
 import json
 import logging
 import os
-from functools import lru_cache
 from pathlib import Path
-from threading import Lock
+from threading import RLock
 from wsgiref.simple_server import make_server
 
 os.environ.setdefault("MPLCONFIGDIR", str(Path(__file__).resolve().parent / "output" / ".mpl-cache"))
 os.environ.setdefault("MPLBACKEND", "Agg")
 
-import torch
 from PIL import Image, ImageOps
 
-from evaluate import load_model
-from predict import CLASS_NAMES, predict_image
+from web_inference import CLASS_NAMES, predict
 
 ROOT = Path(__file__).resolve().parent
 LIMIT = 10 * 1024 * 1024
@@ -46,8 +43,7 @@ STATIC = {
         for key in MODELS
     },
 }
-DEVICE = torch.device("cpu")
-PREDICTION_LOCK = Lock()
+PREDICTION_LOCK = RLock()
 
 
 class RequestError(Exception):
@@ -56,17 +52,18 @@ class RequestError(Exception):
         self.status = status
 
 
-@lru_cache(maxsize=len(MODELS))
-def model_for(key):
-    return load_model(key, DEVICE, models_dir=ROOT / "models")
-
-
 def read_image(data):
     try:
         with Image.open(io.BytesIO(data), formats=list(IMAGE_FORMATS)) as source:
             if source.width * source.height > PIXEL_LIMIT:
                 raise RequestError("413 Payload Too Large", "Размер изображения превышает 25 Мп.")
-            return ImageOps.exif_transpose(source).convert("RGB")
+            ImageOps.exif_transpose(source, in_place=True)
+            rgb = source if source.mode == "RGB" else source.convert("RGB")
+            try:
+                return rgb.resize((224, 224), Image.Resampling.BILINEAR)
+            finally:
+                if rgb is not source:
+                    rgb.close()
     except (OSError, ValueError, Image.DecompressionBombError) as error:
         raise RequestError("400 Bad Request", "Не удалось открыть фото. Поддерживаются JPEG, PNG и WebP.") from error
 
@@ -78,15 +75,14 @@ def compare(image, mode):
             if mode != "all" and mode != ("aug" if augmented else "no_aug"):
                 continue
 
-            model, classes = model_for(key)
-            predicted, confidence, probabilities = predict_image(model, image, DEVICE, classes)
+            predicted, confidence, probabilities = predict(key, image)
             predictions.append({
                 "key": key,
                 "name": name,
                 "augmented": augmented,
                 "prediction": predicted,
                 "confidence": confidence,
-                "probabilities": dict(zip(classes, probabilities.tolist())),
+                "probabilities": probabilities,
             })
     return predictions
 
@@ -153,8 +149,10 @@ def application(environ, start_response):
             data = environ["wsgi.input"].read(length)
             if len(data) != length:
                 raise RequestError("400 Bad Request", "Не удалось получить фотографию целиком.")
-            image = read_image(data)
-            return json_response(start_response, "200 OK", {"predictions": compare(image, mode)})
+            with PREDICTION_LOCK:
+                image = read_image(data)
+                predictions = compare(image, mode)
+            return json_response(start_response, "200 OK", {"predictions": predictions})
 
         if path != "/api/meta" and (path not in STATIC or not STATIC[path][0].is_file()):
             raise RequestError("404 Not Found", "Страница не найдена.")
@@ -180,7 +178,6 @@ def main():
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
-    torch.set_num_threads(min(4, os.cpu_count() or 1))
     with make_server(args.host, args.port, application) as server:
         print(f"Сайт запущен: http://{args.host}:{server.server_port}", flush=True)
         try:
